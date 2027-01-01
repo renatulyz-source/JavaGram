@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#08090d"><title>JavaGram</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{color-scheme:dark;font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;background:#08090d;color:#f5f5f7}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#29204b 0,transparent 55%),#08090d;min-height:100vh}
+main{max-width:620px;margin:auto;padding:22px 16px 42px}.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:25px}
+.brand{font-size:25px;font-weight:850;letter-spacing:-1px}.brand span{color:#a78bfa}.pill{font-size:12px;color:#b9a8ff;background:#21183c;border:1px solid #493575;padding:7px 11px;border-radius:20px}
+.hero{padding:22px;border:1px solid #302641;border-radius:24px;background:linear-gradient(135deg,#1b1728,#11121b 70%);box-shadow:0 18px 60px #0006}
+.eyebrow{font-size:12px;color:#a99bbd;text-transform:uppercase;letter-spacing:1.5px}.hero h1{font-size:30px;line-height:1.1;margin:9px 0}.muted{color:#9a98a5;font-size:14px;line-height:1.5}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:19px}.stat{padding:14px;border-radius:16px;background:#ffffff09;border:1px solid #ffffff12}.stat small{display:block;color:#9b98a5;font-size:12px;margin-bottom:6px}.stat strong{font-size:20px}
+.nav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:17px 0}.nav button,.action{border:1px solid #2c2937;background:#15141c;color:#eae8f0;border-radius:14px;padding:12px 5px;font:600 12px inherit}.nav button.active{background:#33214f;border-color:#8054ba;color:#fff}
+.panel{margin-top:14px;padding:18px;border:1px solid #282633;border-radius:20px;background:#111118}.panel h2{font-size:17px;margin:0 0 8px}.row{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid #ffffff0d;font-size:13px}.row:last-child{border:0}.action{width:100%;margin-top:12px;padding:13px;background:#7950b7;border:0;font-size:14px}.status{font-size:12px;color:#aaa5b3;margin-top:14px;text-align:center}.error{color:#ff9c9c}
+</style></head>
+<body><main>
+<header class="top"><div class="brand">Java<span>Gram</span></div><div class="pill" id="connection">Подключение…</div></header>
+<section class="hero"><div class="eyebrow">Твой профиль</div><h1 id="hello">Добро пожаловать</h1><div class="muted" id="sub">Открой JavaGram внутри Telegram, чтобы загрузить профиль.</div>
+<div class="stats"><div class="stat"><small>Баланс Grams</small><strong id="grams">—</strong></div><div class="stat"><small>Баланс Stars</small><strong id="stars">—</strong></div></div></section>
+<nav class="nav"><button class="active" data-tab="home">Главная</button><button data-tab="shop">Магазин</button><button data-tab="rating">Рейтинг</button><button data-tab="profile">Профиль</button></nav>
+<section class="panel" id="content"><h2>JavaGram</h2><p class="muted">Мини-приложение подключается к защищённому API JavaGram. Данные профиля загружаются после проверки Telegram WebApp initData.</p><div class="row"><span>Состояние API</span><strong id="api">Ожидание</strong></div><button class="action" id="refresh">Обновить профиль</button></section>
+<div class="status" id="notice">Для полной авторизации открой приложение через Telegram-бота.</div>
+</main>
+<script>
+const API='https://hrkfmpijhotzrudhnwlc.supabase.co/functions/v1/javagram-api';
+const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();
+let profile=null,inventory=[];
+const $=id=>document.getElementById(id);
+function setStatus(s,bad=false){$('connection').textContent=s;$('connection').classList.toggle('error',bad)}
+async function call(path,body={}){if(!tg?.initData)throw new Error('Открой JavaGram внутри Telegram');const r=await fetch(API+path,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'tma '+tg.initData},body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));if(!r.ok||d.error)throw new Error(d.error||d.message||'Ошибка API '+r.status);return d}
+function showProfile(d){profile=d;const p=d.profile||d;const w=d.wallet||p.wallet||{};$('hello').textContent=p.first_name||p.username||'Пользователь JavaGram';$('sub').textContent=p.username?'@'+p.username:'Профиль Telegram';$('grams').textContent=w.grams??d.grams??'0';$('stars').textContent=w.stars??d.stars??'0';$('api').textContent='Подключён';setStatus('API подключён');}
+async function refresh(){try{setStatus('Загрузка…');const d=await call('/api/profile');showProfile(d);$('notice').textContent='Профиль синхронизирован с сервером.'}catch(e){setStatus('Не подключён',true);$('api').textContent='Недоступен';$('notice').textContent=e.message;$('notice').classList.add('error')}}
+const views={home:()=>'<h2>Главная</h2><p class="muted">Добро пожаловать в JavaGram. Балансы и профиль загружаются с сервера после Telegram-авторизации.</p><div class="row"><span>Сервер</span><strong>JavaGram API</strong></div><button class="action" onclick="refresh()">Обновить данные</button>',shop:()=>'<h2>Магазин</h2><p class="muted">Каталог и покупки виртуальных предметов доступны через API. Платежи за реальные деньги отключены.</p><div class="row"><span>Тип покупок</span><strong>Внутренняя валюта</strong></div>',rating:()=>'<h2>Рейтинг</h2><p class="muted">Таблица лидеров загружается с сервера.</p><button class="action" onclick="loadRating()">Загрузить рейтинг</button>',profile:()=>'<h2>Профиль</h2><p class="muted">Данные Telegram-профиля и баланс.</p><div class="row"><span>Имя</span><strong>'+(profile?.profile?.first_name||profile?.first_name||'—')+'</strong></div>'};
+document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x===b));$('content').innerHTML=views[b.dataset.tab]()});
+async function loadRating(){try{const d=await call('/api/leaderboard');const rows=d.leaderboard||d.items||[];$('content').innerHTML='<h2>Рейтинг</h2>'+rows.slice(0,20).map((x,i)=>'<div class="row"><span>#'+(i+1)+' '+(x.username||x.first_name||'Игрок')+'</span><strong>'+((x.grams??x.balance??0))+'</strong></div>').join('')}catch(e){$('notice').textContent=e.message}}
+$('refresh').onclick=refresh;if(tg?.initData)refresh();else{setStatus('Открой в Telegram',true);$('api').textContent='Ожидает Telegram'}
+</script></body></html>
